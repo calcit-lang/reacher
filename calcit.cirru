@@ -173,7 +173,7 @@
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (nil? build-errors)
+            if (js-nullish? build-errors)
               do (remove-watch! *store :changes)
                 add-watch! *store :changes $ fn (s prev) (render-app!)
                 render-app!
@@ -257,6 +257,7 @@
           :schema $ quote $ Fn Input
             -> $ Option Store
             :generics Input
+            :open :decode
           :tests $ []
             %{} 'TestEntry (:name |legacy-map-to-store)
               :code $ quote $ assert=
@@ -306,6 +307,7 @@
           :schema $ quote $ Fn Input
             -> $ Option Task
             :generics Input
+            :open :decode
           :tests $ [] $ %{} 'TestEntry (:name |accepts-struct-task)
             :code $ quote $ assert=
               Some $ Task :id |fixture :text |draft :time 1 :done? false
@@ -348,7 +350,7 @@
               React/createElement |div $ js-object $ |style
                 js-object $ |height h
           :examples $ []
-          :schema $ quote $ Fn Width (JsNullish SpacerSize) (-> JsObject) (:generics Width) (:features :js-ffi)
+          :schema $ quote $ Fn Width (JsNullish SpacerSize) (-> JsObject) (:generics Width) (:features :js-ffi) (:open :reflect)
         'CheckedStateRef $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct CheckedStateRef (:generics T) (:value T)
             :setter $ Fn T $ -> Unit
@@ -574,6 +576,7 @@
             -> JsObject
             :generics P
             :features :js-ffi
+            :open :reflect
         'use-atom $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn use-atom (v)
             let
@@ -604,6 +607,7 @@
             -> $ CheckedStateRef T
             :generics T
             :features :js-ffi
+            :open :reflect
         'use-dispatch $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn use-dispatch ()
             let
@@ -618,6 +622,7 @@
           :schema $ quote $ Fn
             -> $ Fn *dispatch-op $ -> Unit
             :features :js-ffi
+            :open :reflect
         'use-effect! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn use-effect! (params f)
             React/useEffect f $ to-js-data params
@@ -656,7 +661,7 @@
                   _ _ $ raise |JS_FFI_contract_violation:_component.props.store_expected_Store
                 raise |JS_FFI_contract_violation:_component.props.store_expected_Store
           :examples $ []
-          :schema $ quote $ Fn (JsNullish JsObject) (-> reacher.app.schema/Store) (:features :js-ffi)
+          :schema $ quote $ Fn (JsNullish JsObject) (-> reacher.app.schema/Store) (:features :js-ffi) (:open :reflect)
           :tests $ [] $ %{} 'TestEntry (:name |reject-task-as-store)
             :code $ quote $ calcit.test/is-throws
               read-store-prop $ js-object $ :store
@@ -670,7 +675,7 @@
                   _ _ $ raise |JS_FFI_contract_violation:_component.props.task_expected_Task
                 raise |JS_FFI_contract_violation:_component.props.task_expected_Task
           :examples $ []
-          :schema $ quote $ Fn (JsNullish JsObject) (-> reacher.app.schema/Task) (:features :js-ffi)
+          :schema $ quote $ Fn (JsNullish JsObject) (-> reacher.app.schema/Task) (:features :js-ffi) (:open :reflect)
           :tests $ [] $ %{} 'TestEntry (:name |reject-store-as-task)
             :code $ quote $ calcit.test/is-throws
               read-task-prop $ js-object $ :task
@@ -725,7 +730,7 @@
                 if (pattern-non-dimension-props .test prop) (str x) (str x |px)
               true $ str x
           :examples $ []
-          :schema $ quote $ Fn V String (-> String) (:generics V) (:features :js-ffi)
+          :schema $ quote $ Fn V String (-> String) (:generics V) (:features :js-ffi) (:open :reflect)
         'pattern-non-dimension-props $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def pattern-non-dimension-props
             create-regex-host "|acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera" |i
@@ -737,7 +742,7 @@
               (:ok scalar) (scalar-text scalar)
               (:err _) (raise "|expected scalar text")
           :examples $ []
-          :schema $ quote $ Fn T (-> String) (:generics T)
+          :schema $ quote $ Fn T (-> String) (:generics T) (:open :decode)
         'scalar-text $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn scalar-text (value)
             match value
