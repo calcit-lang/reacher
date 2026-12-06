@@ -43,7 +43,7 @@
                 =< 8 0
                 div ({}) & $ .map tasks $ fn (task)
                   hint-fn $ Fn schema/Task $ -> JsObject
-                  wrap-comp memod-comp-task $ &js-object :task task :id $ :id task
+                  wrap-comp memod-comp-task $ calcit.js/&js-object :task task :id $ :id task
           :examples $ []
           :schema $ quote $ Fn (JsNullish JsObject)
             & $ JsNullish JsObject
@@ -137,7 +137,7 @@
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println |Running_mode: $ if config/dev? |dev |release
-            if config/dev? $ load-console-formatter!
+            if config/dev? $ calcit.js/load-console-formatter!
             try
               match
                 js-nullish->option $ .get-item (browser/window-local-storage) (:storage-key config/site)
@@ -497,7 +497,7 @@
                 = (p-fields :length) (n-fields :length)
                 p-fields .every $ fn (k idx parent)
                   and (n-fields .includes k)
-                    &= (aget prev k) (aget next k)
+                    &= (calcit.js/aget prev k) (calcit.js/aget next k)
                 , false
           :examples $ []
           :schema $ quote $ Fn JsObject JsObject (-> Bool) (:features :js-ffi)
@@ -547,7 +547,7 @@
         'transform-props $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn transform-props (props)
             js-ffi.contract/expect-object |React.transform-props $ match (js-nullish->option props)
-              (:none) (&js-object)
+              (:none) (calcit.js/&js-object)
               (:some raw-props)
                 let
                     typed-props $ decode-map-as raw-props $ Map Tag Dynamic
@@ -565,11 +565,11 @@
                               let
                                   prop $ dashed->camel $ reacher.util.str/scalar-text style-key
                                 MapEntryDecision :keep prop $ get-style-value style-value prop
-                            to-js-data
+                            calcit.js/to-js-data
                         MapEntryDecision :keep
                           dashed->camel $ reacher.util.str/scalar-text k
                           if (fn? v) v $ reacher.util.str/scalar-string v
-                    to-js-data
+                    calcit.js/to-js-data
           :examples $ []
           :schema $ quote $ Fn
             JsNullish $ Map Tag P
@@ -581,9 +581,9 @@
           :code $ quote $ defn use-atom (v)
             let
                 xs $ contract/expect-object |React.useState $ React/useState v
-                state $ aget xs 0
+                state $ calcit.js/aget xs 0
                 setter $ unsafe-coerce
-                  contract/expect-function |React.useState[1] $ aget xs 1
+                  contract/expect-function |React.useState[1] $ calcit.js/aget xs 1
                   Fn Dynamic $ -> Unit
               StateRef :value state :setter setter
           :examples $ []
@@ -625,7 +625,7 @@
             :open :reflect
         'use-effect! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn use-effect! (params f)
-            React/useEffect f $ to-js-data params
+            React/useEffect f $ calcit.js/to-js-data params
             , &unit
           :examples $ []
           :schema $ quote $ Fn (List Dependency)
@@ -698,13 +698,13 @@
           :schema $ quote UnionDef
         'create-regex-host $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn create-regex-host (pattern flags)
-            js-cast (new js/RegExp pattern flags) 'reacher.util.str/RegexHost
+            js-cast (calcit.js/new js/RegExp pattern flags) 'reacher.util.str/RegexHost
           :examples $ []
           :schema $ quote $ Fn String String (-> RegexHost) (:features :js-ffi)
         'dashed->camel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dashed->camel (x)
             contract/expect-string |String.replace $ .!replace x dashed-letter-pattern $ fn (cc pos prop)
-              .!toUpperCase $ contract/expect-string |dashed-letter $ aget cc 1
+              .!toUpperCase $ contract/expect-string |dashed-letter $ calcit.js/aget cc 1
           :examples $ []
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
         'dashed-letter-pattern $ %{} 'CodeEntry (:doc |)
