@@ -63,10 +63,11 @@
                   {} $ :margin :4px
                 div $ {}
                   :style $ {}
-                    :background-color $ if (:done? task) (hsl 0 0 80) :red
+                    :background-color $ if (:done? task) (hsl 0 0 80) |red
                     :width 24
                     :height 24
                   :on-click $ fn (e)
+                    hint-fn $ Fn JsObject $ -> Unit
                     d! $ schema/Op :toggle-task $ :id task
                 =< 8 0
                 div
@@ -75,6 +76,7 @@
                 =< 8 0
                 div
                   {} $ :on-click $ fn (e)
+                    hint-fn $ Fn JsObject $ -> Unit
                     d! $ schema/Op :rm-task $ :id task
                   , |rm
           :examples $ []
