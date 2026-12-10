@@ -63,10 +63,11 @@
                   {} $ :margin :4px
                 div $ {}
                   :style $ {}
-                    :background-color $ if (:done? task) (hsl 0 0 80) :red
+                    :background-color $ if (:done? task) (hsl 0 0 80) |red
                     :width 24
                     :height 24
                   :on-click $ fn (e)
+                    hint-fn $ Fn JsObject $ -> Unit
                     d! $ schema/Op :toggle-task $ :id task
                 =< 8 0
                 div
@@ -75,6 +76,7 @@
                 =< 8 0
                 div
                   {} $ :on-click $ fn (e)
+                    hint-fn $ Fn JsObject $ -> Unit
                     d! $ schema/Op :rm-task $ :id task
                   , |rm
           :examples $ []
@@ -419,7 +421,9 @@
           :schema $ quote JsObject
         'create-dispatch-context $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn create-dispatch-context ()
-            contract/expect-object |React.createContext $ React/createContext $ fn (op) (println |missing_dispatch_function op)
+            contract/expect-object |React.createContext $ React/createContext $ fn (op)
+              hint-fn $ Fn *dispatch-op (-> Unit) (:features :io)
+              println |missing_dispatch_function op
           :examples $ []
           :schema $ quote $ Fn (-> JsObject) (:features :io :js-ffi)
         'create-element $ %{} 'CodeEntry (:doc |)
@@ -704,7 +708,8 @@
         'dashed->camel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dashed->camel (x)
             contract/expect-string |String.replace $ .!replace x dashed-letter-pattern $ fn (cc pos prop)
-              .!toUpperCase $ contract/expect-string |dashed-letter $ calcit.js/aget cc 1
+              hint-fn $ Fn String Number String (-> String) (:features :js-ffi)
+              .to-upper-case $ js-string $ contract/expect-string |dashed-letter (calcit.js/aget cc 1)
           :examples $ []
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
         'dashed-letter-pattern $ %{} 'CodeEntry (:doc |)
