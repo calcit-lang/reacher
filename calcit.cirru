@@ -419,7 +419,9 @@
           :schema $ quote JsObject
         'create-dispatch-context $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn create-dispatch-context ()
-            contract/expect-object |React.createContext $ React/createContext $ fn (op) (println |missing_dispatch_function op)
+            contract/expect-object |React.createContext $ React/createContext $ fn (op)
+              hint-fn $ Fn *dispatch-op (-> Unit) (:features :io)
+              println |missing_dispatch_function op
           :examples $ []
           :schema $ quote $ Fn (-> JsObject) (:features :io :js-ffi)
         'create-element $ %{} 'CodeEntry (:doc |)
