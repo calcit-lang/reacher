@@ -704,7 +704,8 @@
         'dashed->camel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dashed->camel (x)
             contract/expect-string |String.replace $ .!replace x dashed-letter-pattern $ fn (cc pos prop)
-              .!toUpperCase $ contract/expect-string |dashed-letter $ calcit.js/aget cc 1
+              hint-fn $ Fn String Number String (-> String) (:features :js-ffi)
+              .to-upper-case $ js-string $ contract/expect-string |dashed-letter (calcit.js/aget cc 1)
           :examples $ []
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
         'dashed-letter-pattern $ %{} 'CodeEntry (:doc |)
