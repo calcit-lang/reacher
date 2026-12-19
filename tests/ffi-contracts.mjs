@@ -21,7 +21,21 @@ assert.deepEqual(
 );
 assert.deepEqual(calcit.to_js_data(map_strip_keyword(calcit._$L_())), []);
 assert.equal(
-  renderToStaticMarkup(div(null, "prefix ", tag_$s_(calcit.to_tag("span"), calcit._$n__$M_(tags.id, "child"), 42))),
+  renderToStaticMarkup(
+    div(
+      null,
+      calcit.nil__GT_option(
+        calcit._$L_(
+          "prefix ",
+          tag_$s_(
+            calcit.to_tag("span"),
+            calcit._$n__$M_(tags.id, "child"),
+            calcit.nil__GT_option(calcit._$L_(42)),
+          ),
+        ),
+      ),
+    ),
+  ),
   '<div>prefix <span id="child">42</span></div>',
 );
 
@@ -87,8 +101,8 @@ const { use_checked_atom } = await import("../js-out/reacher.core.mjs");
 let checkedSetter;
 function CheckedStateProbe({ initial, decode }) {
   const state = use_checked_atom(initial, decode);
-  checkedSetter = state.nthAt(0, calcit.to_tag("setter"));
-  return React.createElement("span", null, state.nthAt(1, calcit.to_tag("value")));
+  checkedSetter = state.setter;
+  return React.createElement("span", null, state.value);
 }
 const textOnly = (value) => {
   if (typeof value !== "string") throw new Error("expected string state");

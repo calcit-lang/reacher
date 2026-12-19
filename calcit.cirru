@@ -11,46 +11,51 @@
     'reacher.app.comp.container $ %{} 'FileEntry
       :defs $ {}
         'comp-container $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn comp-container (props & host-args)
+          :code $ quote $ defn comp-container (props _host-arg)
             let
                 store $ ffi/read-store-prop props
-                *draft $ use-checked-atom | $ fn (raw) (decode-map-as raw String)
+                *draft $ use-checked-atom | $ fn (raw)
+                  match (js-value:as-string raw)
+                    (:some s) s
+                    (:none) (raise "|expected string draft")
                 d! $ use-dispatch
                 tasks $ :tasks store
               div
                 {} $ :style $ .merge ui/global ui/column
                   {} $ :padding |16px
-                div
-                  {} $ :style ui/row
-                  input $ {}
-                    :value $ :value *draft
-                    :placeholder |Content
-                    :style ui/input
-                    :on-change $ fn (event)
-                      hint-fn $ Fn JsObject $ -> Unit
-                      let
-                          setter $ :setter *draft
-                        setter $ ffi/read-input-value event
+                Some $ []
+                  div
+                    {} $ :style ui/row
+                    Some $ []
+                      input $ {}
+                        :value $ :value *draft
+                        :placeholder |Content
+                        :style ui/input
+                        :on-change $ fn (event)
+                          fn-type $ Fn JsObject $ -> Unit
+                          let
+                              setter $ :setter *draft
+                            setter $ ffi/read-input-value event
+                      =< 8 0
+                      button
+                        {} (:style ui/button)
+                          :on-click $ fn (event)
+                            d! $ schema/Op :add-task $ :value *draft
+                            let
+                                setter $ :setter *draft
+                              setter |
+                        Some $ [] |Run
                   =< 8 0
-                  button
-                    {} (:style ui/button)
-                      :on-click $ fn (event)
-                        d! $ schema/Op :add-task $ :value *draft
-                        let
-                            setter $ :setter *draft
-                          setter |
-                    , |Run
-                =< 8 0
-                div ({}) & $ .map tasks $ fn (task)
-                  hint-fn $ Fn schema/Task $ -> JsObject
-                  wrap-comp memod-comp-task $ calcit.js/&js-object :task task :id $ :id task
+                  div ({})
+                    Some $ .map tasks $ fn (task)
+                      wrap-comp memod-comp-task $ calcit.js/&js-object :task task :id $ :id task
           :examples $ []
           :schema $ quote $ Fn (JsNullish JsObject)
-            & $ JsNullish JsObject
+            Option $ JsNullish JsObject
             -> JsObject
             :features :js-ffi
         'comp-task $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn comp-task (props & host-args)
+          :code $ quote $ defn comp-task (props _host-arg)
             use-effect!
               [] $ browser/random
               fn () (println |effect) &unit
@@ -61,27 +66,26 @@
               div
                 {} $ :style $ .merge ui/row-middle
                   {} $ :margin :4px
-                div $ {}
-                  :style $ {}
-                    :background-color $ if (:done? task) (hsl 0 0 80) |red
-                    :width 24
-                    :height 24
-                  :on-click $ fn (e)
-                    hint-fn $ Fn JsObject $ -> Unit
-                    d! $ schema/Op :toggle-task $ :id task
-                =< 8 0
-                div
-                  {} $ :style $ {} (:min-width 200)
-                  :text task
-                =< 8 0
-                div
-                  {} $ :on-click $ fn (e)
-                    hint-fn $ Fn JsObject $ -> Unit
-                    d! $ schema/Op :rm-task $ :id task
-                  , |rm
+                Some $ []
+                  div $ {}
+                    :style $ {}
+                      :background-color $ if (:done? task) (hsl 0 0 80) |red
+                      :width 24
+                      :height 24
+                    :on-click $ fn (e)
+                      d! $ schema/Op :toggle-task $ :id task
+                  =< 8 0
+                  div
+                    {} $ :style $ {} (:min-width 200)
+                    Some $ [] $ :text task
+                  =< 8 0
+                  div
+                    {} $ :on-click $ fn (e)
+                      d! $ schema/Op :rm-task $ :id task
+                    Some $ [] |rm
           :examples $ []
           :schema $ quote $ Fn (JsNullish JsObject)
-            & $ JsNullish JsObject
+            Option $ JsNullish JsObject
             -> JsObject
             :features :io :js-ffi
         'memod-comp-task $ %{} 'CodeEntry (:doc |)
@@ -124,7 +128,9 @@
           :schema $ quote $ Ref schema/Store
         'create-root-host $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn create-root-host (target)
-            js-cast (createRoot target) 'reacher.core/ReactRootHost
+            let
+                create-root-fn $ js-cast createRoot $ Fn browser/DomElementHost (-> JsObject)
+              js-cast (create-root-fn target) 'reacher.core/ReactRootHost
           :examples $ []
           :schema $ quote $ Fn browser/DomElementHost (-> reacher.core/ReactRootHost) (:features :js-ffi)
         'dispatch! $ %{} 'CodeEntry (:doc |)
@@ -133,6 +139,7 @@
             let
                 now $ shared/date-now-snapshot
               reset! *store $ updater @*store op (generate-id!) (:timestamp now)
+              render-app!
               , &unit
           :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
@@ -140,24 +147,27 @@
           :code $ quote $ defn main! ()
             println |Running_mode: $ if config/dev? |dev |release
             if config/dev? $ calcit.js/load-console-formatter!
-            try
-              match
-                js-nullish->option $ .get-item (browser/window-local-storage) (:storage-key config/site)
-                (:some raw)
-                  match
-                    schema/decode-store $ parse-cirru-edn raw
-                    (:some stored)
-                      dispatch! $ schema/Op :hydrate-storage stored
-                    (:none)
-                      raise "|Invalid saved state; original storage preserved."
-                (:none) &unit
-              fn (error)
-                let
-                    message $ :message $ shared/normalize-error error
-                  hud! |error message
+            match
+              try-js $ js-nullish->option $ .get-item (browser/window-local-storage) (:storage-key config/site)
+              (:ok raw-opt)
+                match raw-opt
+                  (:some raw)
+                    match (try-parse-cirru-edn-as raw schema/Store)
+                      (:ok stored)
+                        let
+                            now $ shared/date-now-snapshot
+                          reset! *store $ updater @*store (schema/Op :hydrate-storage stored) (generate-id!) (:timestamp now)
+                          , &unit
+                      (:err message)
+                        do
+                          show-hud! |error $ js-value:from message
+                          raise "|Invalid saved state; original storage preserved."
+                  (:none) &unit
+              (:err message)
+                do
+                  show-hud! |error $ js-value:from message
                   raise message
             render-app!
-            add-watch! *store :changes $ fn (s prev) (render-app!)
             browser/set-before-unload! $ fn (event) (persist-storage!)
             println |App_started.
             , &unit
@@ -176,11 +186,9 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (remove-watch! *store :changes)
-                add-watch! *store :changes $ fn (s prev) (render-app!)
-                render-app!
-                hud! |ok~ |Ok
-              hud! |error build-errors
+              do (render-app!)
+                show-hud! |ok~ $ js-value:from |Ok
+              show-hud! |error $ js-value:from build-errors
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -188,7 +196,8 @@
           :code $ quote $ defn render-app! ()
             mount-target .render! $ wrap-comp dispatch-provider
               js-object $ |value dispatch!
-              wrap-comp comp-container $ js-object $ :store @*store
+              Some $ [] $ wrap-comp comp-container
+                js-object $ :store @*store
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -204,6 +213,14 @@
             Fn $ -> Unit
             -> Unit
             :features :js-ffi
+        'show-hud! $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn show-hud! (kind message)
+            let
+                hud-fn $ js-cast hud! $ Fn String JsValue (-> Unit)
+              hud-fn kind message
+              , &unit
+          :examples $ []
+          :schema $ quote $ Fn String JsValue (-> Unit) (:features :js-ffi)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns reacher.app.main
           :require
@@ -235,26 +252,24 @@
         'decode-store $ %{} 'CodeEntry
           :doc "|Decode persisted wire data by checking every task field and reconstructing local Task/Store values. Serialized Struct origin is not preserved; Struct names are not identity or authorization at this boundary. Component props still require local nominal values."
           :code $ quote $ defn decode-store (data)
-            if
-              or (map? data) (struct? data)
-              match (get data :tasks)
-                (:some tasks)
-                  if (list? tasks)
-                    let
-                        decoded-tasks $ .map tasks decode-task
-                      if
-                        every? decoded-tasks $ fn (task)
-                          hint-fn $ Fn (Option Task) (-> Bool)
-                          .some? task
-                        Some $ Store :tasks $ assert-type
-                          .map decoded-tasks $ fn (task)
-                            hint-fn $ Fn (Option Task) (-> Task)
-                            .unwrap task
-                          List Task
-                        , None
-                    , None
-                (:none) None
-              , None
+            match (try-struct->map data)
+              (:some fields)
+                match (get fields :tasks)
+                  (:some tasks)
+                    if (list? tasks)
+                      let
+                          decoded-tasks $ .map tasks decode-task
+                        if
+                          every? decoded-tasks $ fn (task) (.some? task)
+                          Some $ Store :tasks $ .map decoded-tasks
+                            fn (task) (.unwrap task)
+                          , None
+                      , None
+                  (:none) None
+              (:none)
+                match (try-decode-map-as data reacher.app.schema/Store)
+                  (:ok store) (Some store)
+                  (:err _) None
           :examples $ []
           :schema $ quote $ Fn Input
             -> $ Option Store
@@ -286,25 +301,15 @@
                   :tasks $ [] $ assoc task :done? 0
         'decode-task $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-task (data)
-            let
-                candidate $ if (struct? data)
-                  Some $ &struct:to-map data
-                  if (map? data) (Some data) None
-              match candidate
-                (:some value)
-                  .and-then (get value :id)
-                    fn (id)
-                      .and-then (get value :time)
-                        fn (time)
-                          .and-then (get value :done?)
-                            fn (done?)
-                              .and-then (get value :text)
-                                fn (text)
-                                  if
-                                    and (string? id) (number? time) (bool? done?) (string? text)
-                                    Some $ Task :id id :time time :done? done? :text text
-                                    , None
-                (:none) None
+            match (try-struct->map data)
+              (:some fields)
+                match (try-decode-map-as fields reacher.app.schema/Task)
+                  (:ok task) (Some task)
+                  (:err _) None
+              (:none)
+                match (try-decode-map-as data reacher.app.schema/Task)
+                  (:ok task) (Some task)
+                  (:err _) None
           :examples $ []
           :schema $ quote $ Fn Input
             -> $ Option Task
@@ -327,12 +332,10 @@
               (:rm-task task-id)
                 reacher.app.schema/Store :tasks $ .filter (:tasks store)
                   fn (task)
-                    hint-fn $ Fn reacher.app.schema/Task $ -> Bool
                     not= task-id $ :id task
               (:toggle-task task-id)
                 reacher.app.schema/Store :tasks $ .map (:tasks store)
                   fn (task)
-                    hint-fn $ Fn reacher.app.schema/Task $ -> reacher.app.schema/Task
                     if
                       = task-id $ :id task
                       update task :done? not
@@ -346,13 +349,20 @@
       :defs $ {}
         '=< $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn =< (w h)
-            js-ffi.contract/expect-object |React.=< $ if (number? w)
-              React/createElement |div $ js-object $ |style
-                js-object $ |width w
-              React/createElement |div $ js-object $ |style
-                js-object $ |height h
+            js-ffi.contract/expect-object |React.=< $ match (js-nullish->option w)
+              (:some w-val)
+                match w-val
+                  (Number n)
+                    React/createElement |div $ js-object $ |style
+                      js-object $ |width n
+                  (String _)
+                    React/createElement |div $ js-object $ |style
+                      js-object $ |height h
+              (:none)
+                React/createElement |div $ js-object $ |style
+                  js-object $ |height h
           :examples $ []
-          :schema $ quote $ Fn Width (JsNullish SpacerSize) (-> JsObject) (:generics Width) (:features :js-ffi) (:open :reflect)
+          :schema $ quote $ Fn (JsNullish SpacerSize) (JsNullish SpacerSize) (-> JsObject) (:features :js-ffi)
         'CheckedStateRef $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct CheckedStateRef (:generics T) (:value T)
             :setter $ Fn T $ -> Unit
@@ -384,36 +394,42 @@
           :examples $ []
           :schema $ quote UnionDef
         'StateRef $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defstruct StateRef (:value Dynamic)
-            :setter $ Fn Dynamic $ -> Unit
+          :code $ quote $ defstruct StateRef (:generics T) (:value JsValue)
+            :setter $ Fn T $ -> Unit
           :examples $ []
           :schema $ quote StructDef
         'a $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn a (props & children) (create-element |a props children)
+          :code $ quote $ defn a (props children)
+            create-element |a props $ match children
+              (:some xs) xs
+              (:none) ([])
           :examples $ []
-          :schema $ quote $ Fn
-            JsNullish $ Map Tag P
-            & Dynamic
+          :schema $ quote $ Fn (Map Tag P)
+            Option $ List Child
             -> JsObject
-            :generics P
+            :generics P Child
             :features :js-ffi
         'button $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn button (props & children) (create-element |button props children)
+          :code $ quote $ defn button (props children)
+            create-element |button props $ match children
+              (:some xs) xs
+              (:none) ([])
           :examples $ []
-          :schema $ quote $ Fn
-            JsNullish $ Map Tag P
-            & Dynamic
+          :schema $ quote $ Fn (Map Tag P)
+            Option $ List Child
             -> JsObject
-            :generics P
+            :generics P Child
             :features :js-ffi
         'canvas $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn canvas (props & children) (create-element |canvas props children)
+          :code $ quote $ defn canvas (props children)
+            create-element |canvas props $ match children
+              (:some xs) xs
+              (:none) ([])
           :examples $ []
-          :schema $ quote $ Fn
-            JsNullish $ Map Tag P
-            & Dynamic
+          :schema $ quote $ Fn (Map Tag P)
+            Option $ List Child
             -> JsObject
-            :generics P
+            :generics P Child
             :features :js-ffi
         'context-of-dispatch $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def context-of-dispatch (create-dispatch-context)
@@ -422,56 +438,65 @@
         'create-dispatch-context $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn create-dispatch-context ()
             contract/expect-object |React.createContext $ React/createContext $ fn (op)
-              hint-fn $ Fn *dispatch-op (-> Unit) (:features :io)
+              fn-type $ Fn *dispatch-op (-> Unit) (:features :io)
               println |missing_dispatch_function op
           :examples $ []
           :schema $ quote $ Fn (-> JsObject) (:features :io :js-ffi)
         'create-element $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn create-element (tag props children)
-            js-ffi.contract/expect-object |React.create-element $ React/createElement (reacher.util.str/scalar-string tag) (transform-props props) & children
+            let
+                apply-fn $ js-cast js/Reflect.apply $ Fn JsCallable JsObject JsValue (-> JsObject)
+                create-fn $ js-callable $ contract/expect-function |React.createElement React/createElement
+                args $ .concat
+                  []
+                    js-value:from $ reacher.util.str/scalar-string tag
+                    js-value:from $ transform-props props
+                  .map children $ fn (child) (js-value:from child)
+              js-ffi.contract/expect-object |React.create-element $ apply-fn create-fn (calcit.js/&js-object)
+                js-value:from $ calcit.js/to-js-data args
           :examples $ []
-          :schema $ quote $ Fn reacher.util.str/TextScalar
-            JsNullish $ Map Tag P
-            List Child
-            -> JsObject
-            :generics P Child
-            :features :js-ffi
+          :schema $ quote $ Fn reacher.util.str/TextScalar (Map Tag P) (List Child) (-> JsObject) (:generics P Child) (:features :js-ffi)
         'dispatch-provider $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def dispatch-provider
             contract/expect-object |React.Context.Provider $ contract/object-field |React.Context context-of-dispatch |Provider
           :examples $ []
           :schema $ quote JsObject
         'div $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn div (props & children) (create-element |div props children)
+          :code $ quote $ defn div (props children)
+            create-element |div props $ match children
+              (:some xs) xs
+              (:none) ([])
           :examples $ []
-          :schema $ quote $ Fn
-            JsNullish $ Map Tag P
-            & Dynamic
+          :schema $ quote $ Fn (Map Tag P)
+            Option $ List Child
             -> JsObject
-            :generics P
+            :generics P Child
             :features :js-ffi
         'img $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn img (props & children) (create-element |img props children)
+          :code $ quote $ defn img (props children)
+            create-element |img props $ match children
+              (:some xs) xs
+              (:none) ([])
           :examples $ []
-          :schema $ quote $ Fn
-            JsNullish $ Map Tag P
-            & Dynamic
+          :schema $ quote $ Fn (Map Tag P)
+            Option $ List Child
             -> JsObject
-            :generics P
+            :generics P Child
             :features :js-ffi
         'input $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn input (props & children) (create-element |input props children)
+          :code $ quote $ defn input (props children)
+            create-element |input props $ match children
+              (:some xs) xs
+              (:none) ([])
           :examples $ []
-          :schema $ quote $ Fn
-            JsNullish $ Map Tag P
-            & Dynamic
+          :schema $ quote $ Fn (Map Tag P)
+            Option $ List Child
             -> JsObject
-            :generics P
+            :generics P Child
             :features :js-ffi
         'map-strip-keyword $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn map-strip-keyword (xs)
             .map xs $ fn (x)
-              hint-fn $ Fn KeywordOrString $ -> String
               match x
                 (Tag k) (to-string k)
                 (String text) text
@@ -484,13 +509,15 @@
           :examples $ []
           :schema $ quote $ Fn JsObject (-> JsKeyArrayHost) (:features :js-ffi)
         'pre $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn pre (props & children) (create-element |pre props children)
+          :code $ quote $ defn pre (props children)
+            create-element |pre props $ match children
+              (:some xs) xs
+              (:none) ([])
           :examples $ []
-          :schema $ quote $ Fn
-            JsNullish $ Map Tag P
-            & Dynamic
+          :schema $ quote $ Fn (Map Tag P)
+            Option $ List Child
             -> JsObject
-            :generics P
+            :generics P Child
             :features :js-ffi
         'props-equal $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn props-equal (prev next)
@@ -511,7 +538,7 @@
           :examples $ []
           :schema $ quote $ Fn
             Fn (JsNullish JsObject)
-              & $ JsNullish JsObject
+              Option $ JsNullish JsObject
               -> R
               :features :io
             -> JsObject
@@ -522,111 +549,119 @@
           :examples $ []
           :schema $ quote $ Fn JsObject JsObject (-> Unit) (:features :js-ffi)
         'span $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn span (props & children) (create-element |span props children)
+          :code $ quote $ defn span (props children)
+            create-element |span props $ match children
+              (:some xs) xs
+              (:none) ([])
           :examples $ []
-          :schema $ quote $ Fn
-            JsNullish $ Map Tag P
-            & Dynamic
+          :schema $ quote $ Fn (Map Tag P)
+            Option $ List Child
             -> JsObject
-            :generics P
+            :generics P Child
             :features :js-ffi
         'tag* $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn tag* (name props & children) (create-element name props children)
+          :code $ quote $ defn tag* (name props children)
+            create-element name props $ match children
+              (:some xs) xs
+              (:none) ([])
           :examples $ []
-          :schema $ quote $ Fn reacher.util.str/TextScalar
-            JsNullish $ Map Tag P
-            & Dynamic
+          :schema $ quote $ Fn reacher.util.str/TextScalar (Map Tag P)
+            Option $ List Child
             -> JsObject
-            :generics P
+            :generics P Child
             :features :js-ffi
         'textarea $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn textarea (props & children) (create-element |textarea props children)
+          :code $ quote $ defn textarea (props children)
+            create-element |textarea props $ match children
+              (:some xs) xs
+              (:none) ([])
           :examples $ []
-          :schema $ quote $ Fn
-            JsNullish $ Map Tag P
-            & Dynamic
+          :schema $ quote $ Fn (Map Tag P)
+            Option $ List Child
             -> JsObject
-            :generics P
+            :generics P Child
             :features :js-ffi
         'transform-props $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn transform-props (props)
-            js-ffi.contract/expect-object |React.transform-props $ match (js-nullish->option props)
-              (:none) (calcit.js/&js-object)
-              (:some raw-props)
-                let
-                    typed-props $ decode-map-as raw-props $ Map Tag Dynamic
-                  -> typed-props
-                    filter-map-kv $ fn (k v)
-                      hint-fn $ Fn Tag Dynamic $ -> (MapEntryDecision String Dynamic)
-                      if (= :style k)
-                        MapEntryDecision :keep |style $ let
-                            s $ decode-map-as
-                              .unwrap-or (get typed-props :style) ({})
-                              Map Tag Dynamic
-                          if (empty? s) | $ -> s
+            js-ffi.contract/expect-object |React.transform-props $ if (js-nullish? props) (calcit.js/&js-object)
+              -> props
+                filter-map-kv $ fn (k v)
+                  if (= :style k)
+                    MapEntryDecision :keep |style $ match
+                      try-decode-map-as v $ Map Tag reacher.util.str/TextScalar
+                      (:ok s)
+                        if (empty? s) (js-value:from |)
+                          js-value:from $ -> s
                             filter-map-kv $ fn (style-key style-value)
-                              hint-fn $ Fn Tag Dynamic $ -> (MapEntryDecision String String)
                               let
                                   prop $ dashed->camel $ reacher.util.str/scalar-text style-key
                                 MapEntryDecision :keep prop $ get-style-value style-value prop
                             calcit.js/to-js-data
-                        MapEntryDecision :keep
-                          dashed->camel $ reacher.util.str/scalar-text k
-                          if (fn? v) v $ reacher.util.str/scalar-string v
-                    calcit.js/to-js-data
+                      (:err _) (js-value:from |)
+                    MapEntryDecision :keep
+                      dashed->camel $ reacher.util.str/scalar-text k
+                      match
+                        js-value:as-callable $ js-value:from v
+                        (:some _) (js-value:from v)
+                        (:none)
+                          js-value:from $ reacher.util.str/scalar-string v
+                calcit.js/to-js-data
           :examples $ []
-          :schema $ quote $ Fn
-            JsNullish $ Map Tag P
-            -> JsObject
-            :generics P
-            :features :js-ffi
-            :open :reflect
+          :schema $ quote $ Fn (Map Tag P) (-> JsObject) (:generics P) (:features :js-ffi) (:open :decode)
         'use-atom $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn use-atom (v)
             let
                 xs $ contract/expect-object |React.useState $ React/useState v
-                state $ calcit.js/aget xs 0
-                setter $ unsafe-coerce
+                state $ js-value:from $ calcit.js/aget xs 0
+                raw-setter $ js-cast
                   contract/expect-function |React.useState[1] $ calcit.js/aget xs 1
-                  Fn Dynamic $ -> Unit
-              StateRef :value state :setter setter
+                  Fn JsValue $ -> Unit
+              StateRef :value state :setter $ fn (next)
+                raw-setter $ js-value:from next
+                , &unit
           :examples $ []
-          :schema $ quote $ Fn Initial (-> StateRef) (:generics Initial) (:features :js-ffi)
+          :schema $ quote $ Fn T
+            -> $ StateRef T
+            :generics T
+            :features :js-ffi
         'use-checked-atom $ %{} 'CodeEntry
           :doc "|Decode the React value into T and expose a setter for ordinary T values. Function-valued initial values and updates are rejected because React treats them as lazy initializers and updater functions."
           :code $ quote $ defn use-checked-atom (initial decode)
-            when (fn? initial) (raise |Function-valued-state-is-not-supported)
+            when
+              .some? $ js-value:as-callable $ js-value:from initial
+              raise |Function-valued-state-is-not-supported
             let
                 state-ref $ use-atom initial
                 value $ decode $ :value state-ref
                 raw-setter $ :setter state-ref
               CheckedStateRef :value value :setter $ fn (next)
-                hint-fn $ Fn T $ -> Unit
-                when (fn? next) (raise |Function-valued-state-is-not-supported)
+                when
+                  .some? $ js-value:as-callable $ js-value:from next
+                  raise |Function-valued-state-is-not-supported
                 raw-setter next
                 , &unit
           :examples $ []
           :schema $ quote $ Fn T
-            Fn Dynamic $ -> T
+            Fn JsValue $ -> T
             -> $ CheckedStateRef T
             :generics T
             :features :js-ffi
-            :open :reflect
         'use-dispatch $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn use-dispatch ()
             let
-                dispatch $ React/useContext context-of-dispatch
-              if (fn? dispatch)
-                fn (op)
-                  hint-fn $ Fn *dispatch-op $ -> Unit
-                  dispatch op
-                  , &unit
-                raise "|React dispatch context expects a function"
+                dispatch $ js-value:from $ React/useContext context-of-dispatch
+              match (js-value:as-callable dispatch)
+                (:some callable)
+                  let
+                      host $ js-cast callable $ Fn JsValue (-> Unit)
+                    fn (op)
+                      host $ js-value:from op
+                      , &unit
+                (:none) (raise "|React dispatch context expects a function")
           :examples $ []
           :schema $ quote $ Fn
             -> $ Fn *dispatch-op $ -> Unit
             :features :js-ffi
-            :open :reflect
         'use-effect! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn use-effect! (params f)
             React/useEffect f $ calcit.js/to-js-data params
@@ -638,10 +673,24 @@
             :generics Dependency
             :features :js-ffi
         'wrap-comp $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn wrap-comp (f props & children)
-            js-ffi.contract/expect-object |React.wrap-comp $ React/createElement f props & children
+          :code $ quote $ defn wrap-comp (f props children)
+            let
+                apply-fn $ js-cast js/Reflect.apply $ Fn JsCallable JsObject JsValue (-> JsObject)
+                create-fn $ js-callable $ contract/expect-function |React.createElement React/createElement
+                child-list $ match children
+                  (:some xs) xs
+                  (:none) ([])
+                args $ .concat
+                  [] (js-value:from f) (js-value:from props)
+                  .map child-list $ fn (child) (js-value:from child)
+              js-ffi.contract/expect-object |React.wrap-comp $ apply-fn create-fn (calcit.js/&js-object)
+                js-value:from $ calcit.js/to-js-data args
           :examples $ []
-          :schema $ quote $ Fn Component Props (& Dynamic) (-> JsObject) (:generics Component Props) (:features :js-ffi)
+          :schema $ quote $ Fn Component Props
+            Option $ List Child
+            -> JsObject
+            :generics Component Props Child
+            :features :js-ffi
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns reacher.core
           :require (|react :as React) (|react-dom :as ReactDOM)
@@ -660,12 +709,14 @@
           :code $ quote $ defn read-store-prop (props)
             let
                 value $ contract/object-field |component.props props |store
-              if (struct? value)
-                struct-match value (reacher.app.schema/Store store store)
-                  _ _ $ raise |JS_FFI_contract_violation:_component.props.store_expected_Store
-                raise |JS_FFI_contract_violation:_component.props.store_expected_Store
+              match (try-struct->map value)
+                (:some _)
+                  struct-match value (reacher.app.schema/Store store store)
+                    _ _ $ raise |JS_FFI_contract_violation:_component.props.store_expected_Store
+                (:none)
+                  raise |JS_FFI_contract_violation:_component.props.store_expected_Store
           :examples $ []
-          :schema $ quote $ Fn (JsNullish JsObject) (-> reacher.app.schema/Store) (:features :js-ffi) (:open :reflect)
+          :schema $ quote $ Fn (JsNullish JsObject) (-> reacher.app.schema/Store) (:features :js-ffi) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |reject-task-as-store)
             :code $ quote $ calcit.test/is-throws
               read-store-prop $ js-object $ :store
@@ -674,12 +725,14 @@
           :code $ quote $ defn read-task-prop (props)
             let
                 value $ contract/object-field |component.props props |task
-              if (struct? value)
-                struct-match value (reacher.app.schema/Task task task)
-                  _ _ $ raise |JS_FFI_contract_violation:_component.props.task_expected_Task
-                raise |JS_FFI_contract_violation:_component.props.task_expected_Task
+              match (try-struct->map value)
+                (:some _)
+                  struct-match value (reacher.app.schema/Task task task)
+                    _ _ $ raise |JS_FFI_contract_violation:_component.props.task_expected_Task
+                (:none)
+                  raise |JS_FFI_contract_violation:_component.props.task_expected_Task
           :examples $ []
-          :schema $ quote $ Fn (JsNullish JsObject) (-> reacher.app.schema/Task) (:features :js-ffi) (:open :reflect)
+          :schema $ quote $ Fn (JsNullish JsObject) (-> reacher.app.schema/Task) (:features :js-ffi) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |reject-store-as-task)
             :code $ quote $ calcit.test/is-throws
               read-task-prop $ js-object $ :task
@@ -708,7 +761,7 @@
         'dashed->camel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dashed->camel (x)
             contract/expect-string |String.replace $ .!replace x dashed-letter-pattern $ fn (cc pos prop)
-              hint-fn $ Fn String Number String (-> String) (:features :js-ffi)
+              fn-type $ Fn String Number String (-> String) (:features :js-ffi)
               .to-upper-case $ js-string $ contract/expect-string |dashed-letter (calcit.js/aget cc 1)
           :examples $ []
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
@@ -727,15 +780,15 @@
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
         'get-style-value $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn get-style-value (x prop)
-            cond
-                string? x
-                , x
-              (tag? x) (reacher.util.str/scalar-string x)
-              (number? x)
-                if (pattern-non-dimension-props .test prop) (str x) (str x |px)
-              true $ str x
+            match x
+              (String s) s
+              (Tag t) (to-string t)
+              (Number n)
+                if (pattern-non-dimension-props .test prop) (str n) (str n |px)
+              (Bool b) (to-string b)
+              (Symbol s) (to-string s)
           :examples $ []
-          :schema $ quote $ Fn V String (-> String) (:generics V) (:features :js-ffi) (:open :reflect)
+          :schema $ quote $ Fn TextScalar String (-> String) (:features :js-ffi)
         'pattern-non-dimension-props $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def pattern-non-dimension-props
             create-regex-host "|acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera" |i
@@ -762,14 +815,13 @@
           :code $ quote $ defn style->string (styles)
             -> (&map:to-list styles)
               .map $ fn (entry)
-                hint-fn $ Fn (Tuple Tag V) (-> String)
                 let[] (k value) entry $ let
-                    style-name $ reacher.util.str/scalar-text $ decode-map-as k 'Tag
+                    style-name $ reacher.util.str/scalar-text k
                     v $ dbg $ get-style-value value (dashed->camel style-name)
                   str style-name |: (escape-html v) |;
               join-string |
           :examples $ []
-          :schema $ quote $ Fn (Map Tag V) (-> String) (:generics V)
+          :schema $ quote $ Fn (Map Tag TextScalar) (-> String) (:features :js-ffi)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns reacher.util.str
           :require $ js-ffi.contract :as contract
