@@ -366,6 +366,9 @@
         'CheckedStateRef $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct CheckedStateRef (:generics T) (:value T)
             :setter $ Fn T $ -> Unit
+            :updater $ Fn
+              Fn T $ -> T
+              -> Unit
           :examples $ []
           :schema $ quote StructDef
         'JsKeyArrayHost $ %{} 'CodeEntry (:doc |)
@@ -625,23 +628,81 @@
             :generics T
             :features :js-ffi
         'use-checked-atom $ %{} 'CodeEntry
-          :doc "|Decode the React value into T and expose a setter for ordinary T values. Function-valued initial values and updates are rejected because React treats them as lazy initializers and updater functions."
+          :doc "|Decode the React value into T and expose a typed setter for ordinary T values plus a typed functional updater (Fn T (-> T)). Function-valued initial values and updates are rejected so React cannot misinterpret them as lazy initializers or updater callbacks."
           :code $ quote $ defn use-checked-atom (initial decode)
             when
               .some? $ js-value:as-callable $ js-value:from initial
               raise |Function-valued-state-is-not-supported
             let
-                state-ref $ use-atom initial
-                value $ decode $ :value state-ref
-                raw-setter $ :setter state-ref
-              CheckedStateRef :value value :setter $ fn (next)
-                when
-                  .some? $ js-value:as-callable $ js-value:from next
-                  raise |Function-valued-state-is-not-supported
-                raw-setter next
-                , &unit
+                xs $ contract/expect-object |React.useState $ React/useState initial
+                state $ js-value:from $ calcit.js/aget xs 0
+                raw-fn $ contract/expect-function |React.useState[1] $ calcit.js/aget xs 1
+                raw-setter $ js-cast raw-fn $ Fn JsValue (-> Unit)
+                raw-updater $ js-cast raw-fn $ Fn
+                  Fn JsValue $ -> JsValue
+                  -> Unit
+                value $ decode state
+                setter $ fn (next)
+                  when
+                    .some? $ js-value:as-callable $ js-value:from next
+                    raise |Function-valued-state-is-not-supported
+                  raw-setter $ js-value:from next
+                  , &unit
+                updater $ fn (update-fn)
+                  raw-updater $ fn (prev-raw)
+                    let
+                        prev $ decode prev-raw
+                        next $ update-fn prev
+                      when
+                        .some? $ js-value:as-callable $ js-value:from next
+                        raise |Function-valued-state-is-not-supported
+                      js-value:from next
+                  , &unit
+              CheckedStateRef :value value :setter setter :updater updater
           :examples $ []
           :schema $ quote $ Fn T
+            Fn JsValue $ -> T
+            -> $ CheckedStateRef T
+            :generics T
+            :features :js-ffi
+        'use-checked-atom-lazy $ %{} 'CodeEntry
+          :doc "|Initialize React state lazily with init-fn (Fn (-> T)), decode the React value into T, and expose typed :value, :setter, and :updater. Function-valued state values returned by init-fn or updates are rejected."
+          :code $ quote $ defn use-checked-atom-lazy (init-fn decode)
+            let
+                xs $ contract/expect-object |React.useState $ React/useState
+                  fn () $ let
+                      initial $ init-fn
+                    when
+                      .some? $ js-value:as-callable $ js-value:from initial
+                      raise |Function-valued-state-is-not-supported
+                    js-value:from initial
+                state $ js-value:from $ calcit.js/aget xs 0
+                raw-fn $ contract/expect-function |React.useState[1] $ calcit.js/aget xs 1
+                raw-setter $ js-cast raw-fn $ Fn JsValue (-> Unit)
+                raw-updater $ js-cast raw-fn $ Fn
+                  Fn JsValue $ -> JsValue
+                  -> Unit
+                value $ decode state
+                setter $ fn (next)
+                  when
+                    .some? $ js-value:as-callable $ js-value:from next
+                    raise |Function-valued-state-is-not-supported
+                  raw-setter $ js-value:from next
+                  , &unit
+                updater $ fn (update-fn)
+                  raw-updater $ fn (prev-raw)
+                    let
+                        prev $ decode prev-raw
+                        next $ update-fn prev
+                      when
+                        .some? $ js-value:as-callable $ js-value:from next
+                        raise |Function-valued-state-is-not-supported
+                      js-value:from next
+                  , &unit
+              CheckedStateRef :value value :setter setter :updater updater
+          :examples $ []
+          :schema $ quote $ Fn
+            Fn $ -> T
             Fn JsValue $ -> T
             -> $ CheckedStateRef T
             :generics T
