@@ -94,14 +94,16 @@ const mixedTasks = calcit.parse_cirru_edn(`{} $ :tasks $ []
   {} (:id |bad) (:time 0) (:done? false) (:text 42)`);
 assert.equal(calcit.option_$o_none_$q_(decode_store(mixedTasks)), true);
 
-// A checked state reference decodes React's value and rejects function-valued updates,
-// which React would otherwise interpret as updater callbacks.
+// A checked state reference decodes React's value, rejects function-valued updates,
+// and exposes a typed functional updater and lazy initializer variant.
 const React = await import("react");
-const { use_checked_atom } = await import("../js-out/reacher.core.mjs");
+const { use_checked_atom, use_checked_atom_lazy } = await import("../js-out/reacher.core.mjs");
 let checkedSetter;
+let checkedUpdater;
 function CheckedStateProbe({ initial, decode }) {
   const state = use_checked_atom(initial, decode);
   checkedSetter = state.setter;
+  checkedUpdater = state.updater;
   return React.createElement("span", null, state.value);
 }
 const textOnly = (value) => {
@@ -109,6 +111,73 @@ const textOnly = (value) => {
   return value;
 };
 assert.equal(renderToStaticMarkup(React.createElement(CheckedStateProbe, { initial: "状态 🐈", decode: textOnly })), "<span>状态 🐈</span>");
+assert.equal(typeof checkedUpdater, "function");
 assert.throws(() => checkedSetter(() => "changed"), /Function-valued-state-is-not-supported/);
 assert.throws(() => renderToStaticMarkup(React.createElement(CheckedStateProbe, { initial: 42, decode: textOnly })), /expected string state/);
 assert.throws(() => renderToStaticMarkup(React.createElement(CheckedStateProbe, { initial: () => "lazy", decode: textOnly })), /Function-valued-state-is-not-supported/);
+
+// Functional updater decodes the previous state and rejects function-valued next states.
+let updateApplied = false;
+function CheckedUpdaterProbe() {
+  const state = use_checked_atom("init", textOnly);
+  if (!updateApplied) {
+    updateApplied = true;
+    state.updater((prev) => `${prev}->updated`);
+  }
+  return React.createElement("span", null, state.value);
+}
+assert.equal(renderToStaticMarkup(React.createElement(CheckedUpdaterProbe)), "<span>init-&gt;updated</span>");
+
+let badUpdateApplied = false;
+function CheckedUpdaterRejectsFnProbe() {
+  const state = use_checked_atom("init", textOnly);
+  if (!badUpdateApplied) {
+    badUpdateApplied = true;
+    state.updater(() => () => "bad-fn");
+  }
+  return React.createElement("span", null, state.value);
+}
+assert.throws(
+  () => renderToStaticMarkup(React.createElement(CheckedUpdaterRejectsFnProbe)),
+  /Function-valued-state-is-not-supported/,
+);
+
+// Lazy initializer computes initial state on demand, decodes it, and rejects function-valued results.
+let lazyCalls = 0;
+function LazyCheckedStateProbe({ initFn, decode }) {
+  const state = use_checked_atom_lazy(initFn, decode);
+  return React.createElement("span", null, state.value);
+}
+assert.equal(
+  renderToStaticMarkup(
+    React.createElement(LazyCheckedStateProbe, {
+      initFn: () => {
+        lazyCalls += 1;
+        return "lazy-ok";
+      },
+      decode: textOnly,
+    }),
+  ),
+  "<span>lazy-ok</span>",
+);
+assert.equal(lazyCalls, 1);
+assert.throws(
+  () =>
+    renderToStaticMarkup(
+      React.createElement(LazyCheckedStateProbe, {
+        initFn: () => () => "nested-fn",
+        decode: textOnly,
+      }),
+    ),
+  /Function-valued-state-is-not-supported/,
+);
+assert.throws(
+  () =>
+    renderToStaticMarkup(
+      React.createElement(LazyCheckedStateProbe, {
+        initFn: () => 42,
+        decode: textOnly,
+      }),
+    ),
+  /expected string state/,
+);

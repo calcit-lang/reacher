@@ -14,7 +14,7 @@ DOM 元素辅助函数的 props 接受 Tag 键的 Map 或空值。`tag*` 的标�
 
 `map-strip-keyword` 接受 Tag 与字符串组成的混合列表，按原顺序返回字符串。直接从 JS 调用的代码也应只传这两种元素。React props 和旧存档继续在入口检查。使用 `use-dispatch` 的项目需把 entry 的 `:dispatch-op` 绑定到应用的具名操作类型，Provider 和调用方共用该类型。返回的单参数回调转发操作并返回 Unit，每次调用 hook 可返回新的回调引用。
 
-`use-checked-atom` 为普通值状态提供受检入口：调用方传入初始值和解码函数，返回的 `CheckedStateRef<T>` 将读取值与 setter 参数关联到同一个类型。解码函数在每次渲染时检查 React 返回值；setter 包装函数的引用可能随渲染变化。该入口拒绝函数作为初始值或新状态值，因为 React 会把它们解释为惰性初始化或更新函数；需要这些行为的调用方继续使用原 `use-atom`。
+`use-checked-atom` 与 `use-checked-atom-lazy` 为普通值状态提供受检入口：前者接收初始值与解码函数，后者接收惰性初始化函数 `Fn (-> T)` 与解码函数，两者均返回 `CheckedStateRef<T>`，将 `:value`（`T`）、`:setter`（`Fn T (-> Unit)`）与函数式更新 `:updater`（`Fn (Fn T (-> T)) (-> Unit)`）关联到同一个类型。解码函数在每次渲染及函数式更新前检查 React 返回值；`:setter` 与 `:updater` 包装函数的引用可能随渲染变化。受检入口拒绝函数作为状态值，避免 React 将普通状态误解为惰性初始化器或更新函数；需要直接访问原始 `JsValue` 状态的调用方继续使用原 `use-atom`。
 
 如果存档读取、解析或 Store 校验失败，页面通过 `hud!` 显示错误并中止启动，
 不渲染默认状态、不注册 watch 或离页保存，保留原文。请备份并修复原存档后重新加载；
