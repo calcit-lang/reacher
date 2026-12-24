@@ -2,6 +2,8 @@
 Reacher: React.js in calcit-js
 ----
 
+[在 Calcit Viewer 中浏览源码](https://repo.calcit-lang.org/calcit-viewer/?repo=calcit-lang/reacher)
+
 Demo https://repo.calcit-lang.org/reacher/ .
 
 候选 Git 版本 0.0.15 使用 Calcit 和 `@calcit/procs` **0.61.0**，升级后请重新安装依赖、生成前端 JS 并刷新页面。Respo UI 使用正式版本 0.16.12，JS-FFI 使用 0.2.34，并使用对应的 Respo 0.20.7 和 Router 0.12.24。基础样式可能变化。
