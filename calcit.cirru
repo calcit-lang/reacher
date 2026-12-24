@@ -3,8 +3,8 @@
   :about "|Machine-generated snapshot. Do not edit directly — changes will be overwritten. Use `calcit query` to inspect and `calcit edit`/`calcit tree` to modify. Run `calcit docs agents --contract` before mutations; use `--full` for first orientation or changed contract digest. Manual edits must follow format and schema conventions, then run `calcit edit format`."
   :package |reacher
   :entries $ {} $ :default
-    {} (:init-fn 'reacher.app.main/main!) (:mode :js) (:reload-fn 'reacher.app.main/reload!) (:target :browser)
-      :modules $ [] |respo-ui.calcit/ |js-ffi/
+    {} (:init-fn 'reacher.app.main/main!) (:reload-fn 'reacher.app.main/reload!) (:target :browser)
+      :modules $ []
       :type-slots $ {} $ :dispatch-op 'reacher.app.schema/Op
   :files $ {}
     'reacher.app.comp.container $ %{} 'FileEntry
@@ -717,10 +717,11 @@
                 (:none)
                   raise |JS_FFI_contract_violation:_component.props.store_expected_Store
           :schema $ quote $ Fn (JsNullish JsObject) (-> reacher.app.schema/Store) (:features :js-ffi) (:open :decode)
-          :tests $ [] $ %{} 'TestEntry (:name |reject-task-as-store)
-            :code $ quote $ calcit.test/is-throws
-              read-store-prop $ js-object $ :store
-                reacher.app.schema/Task :id |t :time 0 :done? false :text |x
+          :tests $ [] $ %{} 'TestEntry
+            :expect-trap |JS_FFI_contract_violation:_component.props.store_expected_Store
+            :name |reject-task-as-store
+            :code $ quote $ read-store-prop
+              js-object $ :store $ reacher.app.schema/Task :id |t :time 0 :done? false :text |x
         'read-task-prop $ %{} 'CodeEntry
           :code $ quote $ defn read-task-prop (props)
             let
@@ -732,10 +733,11 @@
                 (:none)
                   raise |JS_FFI_contract_violation:_component.props.task_expected_Task
           :schema $ quote $ Fn (JsNullish JsObject) (-> reacher.app.schema/Task) (:features :js-ffi) (:open :decode)
-          :tests $ [] $ %{} 'TestEntry (:name |reject-store-as-task)
-            :code $ quote $ calcit.test/is-throws
-              read-task-prop $ js-object $ :task
-                reacher.app.schema/Store :tasks $ []
+          :tests $ [] $ %{} 'TestEntry
+            :expect-trap |JS_FFI_contract_violation:_component.props.task_expected_Task
+            :name |reject-store-as-task
+            :code $ quote $ read-task-prop
+              js-object $ :task $ reacher.app.schema/Store :tasks ([])
       :ns $ %{} 'NsEntry $ :code
         quote $ ns reacher.ffi $ :require (js-ffi.contract :as contract)
     'reacher.util.str $ %{} 'FileEntry
