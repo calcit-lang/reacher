@@ -2,7 +2,7 @@
 Reacher: React.js in calcit-js
 ----
 
-[在 Calcit Viewer 中浏览源码](https://repo.calcit-lang.org/calcit-viewer/?repo=calcit-lang/reacher)
+<a href="https://repo.calcit-lang.org/calcit-viewer/?repo=calcit-lang/reacher" target="_blank" rel="noopener noreferrer">在 Calcit Viewer 中浏览源码</a>
 
 Demo https://repo.calcit-lang.org/reacher/ .
 
