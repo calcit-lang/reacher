@@ -163,7 +163,9 @@
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'mount-target $ %{} 'CodeEntry
           :code $ quote $ def mount-target
-            create-root-host $ .unwrap $ browser/query-selector |.app
+            match (browser/query-selector |.app)
+              (:some el) (create-root-host el)
+              (:none) (raise "|mount target .app not found")
           :schema $ quote reacher.core/ReactRootHost
         'persist-storage! $ %{} 'CodeEntry
           :code $ quote $ defn persist-storage! ()
@@ -234,15 +236,11 @@
               (:some fields)
                 match (get fields :tasks)
                   (:some tasks)
-                    if (list? tasks)
-                      let
-                          decoded-tasks $ .map tasks decode-task
-                        if
-                          every? decoded-tasks $ fn (task) (.some? task)
-                          Some $ Store :tasks $ .map decoded-tasks
-                            fn (task) (.unwrap task)
-                          , None
-                      , None
+                    match
+                      try-decode-map-as tasks $ List reacher.app.schema/Task
+                      (:ok decoded-tasks)
+                        Some $ Store :tasks decoded-tasks
+                      (:err _) None
                   (:none) None
               (:none)
                 match (try-decode-map-as data reacher.app.schema/Store)
@@ -361,6 +359,13 @@
             .render! $ Fn reacher.core/ReactRootHost JsObject $ -> Unit
           :ffi $ {} (:backend :js) (:kind :external-object) (:target :browser)
             :names $ {} $ :render! |render
+          :schema $ quote Trait
+        'ReflectHost $ %{} 'CodeEntry
+          :code $ quote $ deftrait ReflectHost
+            .get $ Fn reacher.core/ReflectHost JsObject K
+              -> $ JsNullish JsObject
+              :generics K
+          :ffi $ {} (:backend :js) (:kind :external-object)
           :schema $ quote Trait
         'SpacerSize $ %{} 'CodeEntry
           :code $ quote $ defunion SpacerSize Number String
@@ -486,7 +491,7 @@
                 = (p-fields :length) (n-fields :length)
                 p-fields .every $ fn (k idx parent)
                   and (n-fields .includes k)
-                    &= (calcit.js/aget prev k) (calcit.js/aget next k)
+                    &= (contract/object-field |props.prev prev k) (contract/object-field |props.next next k)
                 , false
           :schema $ quote $ Fn JsObject JsObject (-> Bool) (:features :js-ffi)
         're-memo $ %{} 'CodeEntry
@@ -562,10 +567,11 @@
         'use-atom $ %{} 'CodeEntry
           :code $ quote $ defn use-atom (v)
             let
+                r $ js-cast js/Reflect ReflectHost
                 xs $ contract/expect-object |React.useState $ React/useState v
-                state $ js-value:from $ calcit.js/aget xs 0
+                state $ js-value:from $ r .get xs 0
                 raw-setter $ js-cast
-                  contract/expect-function |React.useState[1] $ calcit.js/aget xs 1
+                  contract/expect-function |React.useState[1] $ r .get xs 1
                   Fn JsValue $ -> Unit
               StateRef :value state :setter $ fn (next)
                 raw-setter $ js-value:from next
@@ -581,9 +587,10 @@
               .some? $ js-value:as-callable $ js-value:from initial
               raise |Function-valued-state-is-not-supported
             let
-                xs $ contract/expect-object |React.useState $ React/useState initial
-                state $ js-value:from $ calcit.js/aget xs 0
-                raw-fn $ contract/expect-function |React.useState[1] $ calcit.js/aget xs 1
+                r $ js-cast js/Reflect ReflectHost
+                xs $ contract/expect-object |React.useState $ React/useState (js-value:from initial)
+                state $ js-value:from $ r .get xs 0
+                raw-fn $ contract/expect-function |React.useState[1] $ r .get xs 1
                 raw-setter $ js-cast raw-fn $ Fn JsValue (-> Unit)
                 raw-updater $ js-cast raw-fn $ Fn
                   Fn JsValue $ -> JsValue
@@ -615,6 +622,7 @@
           :doc "|Initialize React state lazily with init-fn (Fn (-> T)), decode the React value into T, and expose typed :value, :setter, and :updater. Function-valued state values returned by init-fn or updates are rejected."
           :code $ quote $ defn use-checked-atom-lazy (init-fn decode)
             let
+                r $ js-cast js/Reflect ReflectHost
                 xs $ contract/expect-object |React.useState $ React/useState
                   fn () $ let
                       initial $ init-fn
@@ -622,8 +630,8 @@
                       .some? $ js-value:as-callable $ js-value:from initial
                       raise |Function-valued-state-is-not-supported
                     js-value:from initial
-                state $ js-value:from $ calcit.js/aget xs 0
-                raw-fn $ contract/expect-function |React.useState[1] $ calcit.js/aget xs 1
+                state $ js-value:from $ r .get xs 0
+                raw-fn $ contract/expect-function |React.useState[1] $ r .get xs 1
                 raw-setter $ js-cast raw-fn $ Fn JsValue (-> Unit)
                 raw-updater $ js-cast raw-fn $ Fn
                   Fn JsValue $ -> JsValue
@@ -757,9 +765,17 @@
           :schema $ quote $ Fn String String (-> RegexHost) (:features :js-ffi)
         'dashed->camel $ %{} 'CodeEntry
           :code $ quote $ defn dashed->camel (x)
-            contract/expect-string |String.replace $ .!replace x dashed-letter-pattern $ fn (cc pos prop)
-              fn-type $ Fn String Number String (-> String) (:features :js-ffi)
-              .to-upper-case $ js-string $ contract/expect-string |dashed-letter (calcit.js/aget cc 1)
+            shared/regex-replace-with x
+              shared/regex-create "|-([a-z])" $ Some |g
+              fn (m)
+                match
+                  nth (:groups m) 0
+                  (:some opt)
+                    match opt
+                      (:some ch)
+                        .to-upper-case $ js-string ch
+                      (:none) (:text m)
+                  (:none) (:text m)
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
         'dashed-letter-pattern $ %{} 'CodeEntry
           :code $ quote $ def dashed-letter-pattern (create-regex-host |-[a-z] |g)
@@ -767,10 +783,10 @@
         'escape-html $ %{} 'CodeEntry
           :code $ quote $ defn escape-html (text)
             let
-                a $ contract/expect-string |escape.quote $ .!replace text "|\"" |&quot;
-                b $ contract/expect-string |escape.lt $ .!replace a |< |&lt;
-                c $ contract/expect-string |escape.gt $ .!replace b |> |&gt;
-              contract/expect-string |escape.newline $ .!replace c &newline |&#13;&#10;
+                a $ .replace (js-string text) "|\"" |&quot;
+                b $ .replace (js-string a) |< |&lt;
+                c $ .replace (js-string b) |> |&gt;
+              .replace (js-string c) &newline |&#13;&#10;
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
         'get-style-value $ %{} 'CodeEntry
           :code $ quote $ defn get-style-value (x prop)
@@ -788,8 +804,12 @@
           :schema $ quote RegexHost
         'scalar-string $ %{} 'CodeEntry
           :code $ quote $ defn scalar-string (value)
-            if (nil? value) | $ match (try-decode-map-as value reacher.util.str/TextScalar)
-              (:ok scalar) (scalar-text scalar)
+            match
+              try-decode-map-as value $ Option reacher.util.str/TextScalar
+              (:ok opt)
+                match opt
+                  (:some scalar) (scalar-text scalar)
+                  (:none) |
               (:err _) (raise "|expected scalar text")
           :schema $ quote $ Fn T (-> String) (:generics T) (:open :decode)
         'scalar-text $ %{} 'CodeEntry
@@ -812,4 +832,4 @@
               join-string |
           :schema $ quote $ Fn (Map Tag TextScalar) (-> String) (:features :js-ffi)
       :ns $ %{} 'NsEntry $ :code
-        quote $ ns reacher.util.str $ :require (js-ffi.contract :as contract)
+        quote $ ns reacher.util.str $ :require (js-ffi.contract :as contract) (js-ffi.shared :as shared)
